@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Civ 6 BBG Civilization Analysis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #f39c12, #e74c3c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 30px;
+        }
+
+        .stats-overview {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        .stat-box {
+            background: rgba(255,255,255,0.05);
+            padding: 20px 40px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-box .value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #f39c12;
+        }
+
+        .stat-box .label {
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .chart-container {
+            background: rgba(255,255,255,0.03);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 40px;
+            position: relative;
+        }
+
+        .chart-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #f39c12;
+        }
+
+        #scatter-chart {
+            width: 100%;
+            height: 600px;
+            position: relative;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .chart-point {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: #333;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.2s;
+            z-index: 1;
+        }
+
+        .chart-point:hover {
+            transform: scale(1.5);
+            z-index: 100;
+        }
+
+        .chart-point img {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            top: -14px;
+            left: -14px;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: none;
+            border: 2px solid #f39c12;
+        }
+
+        .chart-point:hover img {
+            opacity: 1;
+        }
+
+        .axis-label {
+            position: absolute;
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .x-axis-label {
+            bottom: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .y-axis-label {
+            left: -60px;
+            top: 50%;
+            transform: translateY(-50%) rotate(-90deg);
+        }
+
+        .tooltip {
+            position: fixed;
+            background: rgba(0,0,0,0.95);
+            border: 1px solid #f39c12;
+            border-radius: 10px;
+            padding: 15px;
+            pointer-events: none;
+            z-index: 1000;
+            display: none;
+            min-width: 200px;
+        }
+
+        .tooltip img {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            float: left;
+            margin-right: 15px;
+        }
+
+        .tooltip .civ-name {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #f39c12;
+        }
+
+        .tooltip .stat {
+            margin-top: 5px;
+            font-size: 0.9rem;
+        }
+
+        .tables-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        .table-section {
+            background: rgba(255,255,255,0.03);
+            border-radius: 15px;
+            padding: 20px;
+        }
+
+        .table-section h3 {
+            color: #f39c12;
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        th {
+            color: #888;
+            font-weight: normal;
+            font-size: 0.85rem;
+        }
+
+        td {
+            font-size: 0.95rem;
+        }
+
+        .civ-cell {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .civ-cell img {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+        }
+
+        .good {
+            color: #2ecc71;
+        }
+
+        .bad {
+            color: #e74c3c;
+        }
+
+        .neutral {
+            color: #f39c12;
+        }
+
+        .grid-lines {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .grid-line {
+            position: absolute;
+            background: rgba(255,255,255,0.1);
+        }
+
+        .grid-line.horizontal {
+            width: 100%;
+            height: 1px;
+        }
+
+        .grid-line.vertical {
+            width: 1px;
+            height: 100%;
+        }
+
+        .axis-tick {
+            position: absolute;
+            color: #666;
+            font-size: 0.75rem;
+        }
+
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .search-container {
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        #civ-search {
+            padding: 10px 20px;
+            font-size: 1rem;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 25px;
+            background: rgba(255,255,255,0.05);
+            color: #eee;
+            width: 300px;
+            outline: none;
+        }
+
+        #civ-search:focus {
+            border-color: #f39c12;
+        }
+
+        .highlight {
+            animation: pulse 0.5s ease-out;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(2); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Civ 6 BBG Civilization Analysis</h1>
+        <p class="subtitle">Based on 1,463 matches and 13,954 player entries</p>
+
+        <div class="stats-overview">
+            <div class="stat-box">
+                <div class="value">1,463</div>
+                <div class="label">Total Matches</div>
+            </div>
+            <div class="stat-box">
+                <div class="value">85</div>
+                <div class="label">Civilizations</div>
+            </div>
+            <div class="stat-box">
+                <div class="value">5.3</div>
+                <div class="label">Mean Position</div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <h2 class="chart-title">Win Rate vs Average Position</h2>
+            <p style="color: #888; margin-bottom: 15px;">Hover over points to see civilization details. Better civs appear in the top-left (high win rate, low position).</p>
+
+            <div class="search-container">
+                <input type="text" id="civ-search" placeholder="Search for a civilization...">
+            </div>
+
+            <div id="scatter-chart">
+                <div class="grid-lines" id="grid-lines"></div>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item">
+                    <span style="color: #2ecc71;">&#9650;</span> Top tier (high win rate, low avg position)
+                </div>
+                <div class="legend-item">
+                    <span style="color: #e74c3c;">&#9660;</span> Bottom tier (low win rate, high avg position)
+                </div>
+            </div>
+        </div>
+
+        <div class="tables-container">
+            <div class="table-section">
+                <h3>Top 15 by Win Rate</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Civilization</th>
+                            <th>Win Rate</th>
+                            <th>Plays</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        
+                        <tr>
+                            <td>1</td>
+                            <td class="civ-cell">
+                                <img src="images/Korea Seondeok.webp" onerror="this.style.display='none'">
+                                Korea
+                            </td>
+                            <td class="good">22.96%</td>
+                            <td>135</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td class="civ-cell">
+                                <img src="images/Egypt Cleopatra (Ptolemaic).webp" onerror="this.style.display='none'">
+                                Ptolemaic-Cleopatra
+                            </td>
+                            <td class="good">18.97%</td>
+                            <td>58</td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td class="civ-cell">
+                                <img src="images/Korea Sejong.webp" onerror="this.style.display='none'">
+                                Sejong
+                            </td>
+                            <td class="good">18.68%</td>
+                            <td>91</td>
+                        </tr>
+                        <tr>
+                            <td>4</td>
+                            <td class="civ-cell">
+                                <img src="images/Norway Harald Hardrada (Varangian).webp" onerror="this.style.display='none'">
+                                Harald-Varangian
+                            </td>
+                            <td class="good">18.5%</td>
+                            <td>200</td>
+                        </tr>
+                        <tr>
+                            <td>5</td>
+                            <td class="civ-cell">
+                                <img src="images/Babylon Hammurabi.webp" onerror="this.style.display='none'">
+                                Babylon
+                            </td>
+                            <td class="good">18.02%</td>
+                            <td>344</td>
+                        </tr>
+                        <tr>
+                            <td>6</td>
+                            <td class="civ-cell">
+                                <img src="images/Indonesia Gitarja.webp" onerror="this.style.display='none'">
+                                Indonesia
+                            </td>
+                            <td class="good">17.39%</td>
+                            <td>276</td>
+                        </tr>
+                        <tr>
+                            <td>7</td>
+                            <td class="civ-cell">
+                                <img src="images/Scotland Robert the Bruce.webp" onerror="this.style.display='none'">
+                                Scotland
+                            </td>
+                            <td class="good">17.33%</td>
+                            <td>202</td>
+                        </tr>
+                        <tr>
+                            <td>8</td>
+                            <td class="civ-cell">
+                                <img src="images/China Yongle.webp" onerror="this.style.display='none'">
+                                Yongle
+                            </td>
+                            <td class="good">16.98%</td>
+                            <td>159</td>
+                        </tr>
+                        <tr>
+                            <td>9</td>
+                            <td class="civ-cell">
+                                <img src="images/Kongo Mvemba a Nzinga.webp" onerror="this.style.display='none'">
+                                Mvemba-a-Nzinga
+                            </td>
+                            <td class="good">16.92%</td>
+                            <td>65</td>
+                        </tr>
+                        <tr>
+                            <td>10</td>
+                            <td class="civ-cell">
+                                <img src="images/France Eleanor of Aquitaine (France).webp" onerror="this.style.display='none'">
+                                Eleanor-Fr
+                            </td>
+                            <td class="good">16.67%</td>
+                            <td>156</td>
+                        </tr>
+                        <tr>
+                            <td>11</td>
+                            <td class="civ-cell">
+                                <img src="images/Japan Tokugawa.webp" onerror="this.style.display='none'">
+                                Tokugawa
+                            </td>
+                            <td class="good">16.22%</td>
+                            <td>111</td>
+                        </tr>
+                        <tr>
+                            <td>12</td>
+                            <td class="civ-cell">
+                                <img src="images/Mali Sundiata Keita.webp" onerror="this.style.display='none'">
+                                Sundiata-Keita
+                            </td>
+                            <td class="good">16.19%</td>
+                            <td>105</td>
+                        </tr>
+                        <tr>
+                            <td>13</td>
+                            <td class="civ-cell">
+                                <img src="images/China Qin (Mandate of Heaven).webp" onerror="this.style.display='none'">
+                                Qin-Mandate-of-Heaven
+                            </td>
+                            <td class="good">16.09%</td>
+                            <td>87</td>
+                        </tr>
+                        <tr>
+                            <td>14</td>
+                            <td class="civ-cell">
+                                <img src="images/Sweden Kristina.webp" onerror="this.style.display='none'">
+                                Sweden
+                            </td>
+                            <td class="good">16.06%</td>
+                            <td>137</td>
+                        </tr>
+                        <tr>
+                            <td>15</td>
+                            <td class="civ-cell">
+                                <img src="images/England Eleanor of Aquitaine (England).webp" onerror="this.style.display='none'">
+                                Eleanor-En
+                            </td>
+                            <td class="good">15.87%</td>
+                            <td>252</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-section">
+                <h3>Bottom 15 by Win Rate</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Civilization</th>
+                            <th>Win Rate</th>
+                            <th>Plays</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        
+                        <tr>
+                            <td>1</td>
+                            <td class="civ-cell">
+                                <img src="images/Byzantium Theodora.webp" onerror="this.style.display='none'">
+                                Theodora
+                            </td>
+                            <td class="bad">3.03%</td>
+                            <td>66</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td class="civ-cell">
+                                <img src="images/Mongolia Genghis Khan.webp" onerror="this.style.display='none'">
+                                Genghis-Khan
+                            </td>
+                            <td class="bad">3.33%</td>
+                            <td>60</td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td class="civ-cell">
+                                <img src="images/Mapuche Lautaro.webp" onerror="this.style.display='none'">
+                                Mapuche
+                            </td>
+                            <td class="bad">3.51%</td>
+                            <td>57</td>
+                        </tr>
+                        <tr>
+                            <td>4</td>
+                            <td class="civ-cell">
+                                <img src="images/England Victoria (Age of Empire).webp" onerror="this.style.display='none'">
+                                Victoria
+                            </td>
+                            <td class="bad">4.2%</td>
+                            <td>119</td>
+                        </tr>
+                        <tr>
+                            <td>5</td>
+                            <td class="civ-cell">
+                                <img src="images/China Wu Zetian.webp" onerror="this.style.display='none'">
+                                Wu-Zetian
+                            </td>
+                            <td class="bad">4.44%</td>
+                            <td>45</td>
+                        </tr>
+                        <tr>
+                            <td>6</td>
+                            <td class="civ-cell">
+                                <img src="images/Inca Pachacuti.webp" onerror="this.style.display='none'">
+                                Inca
+                            </td>
+                            <td class="bad">4.76%</td>
+                            <td>84</td>
+                        </tr>
+                        <tr>
+                            <td>7</td>
+                            <td class="civ-cell">
+                                <img src="images/Zulu Shaka.webp" onerror="this.style.display='none'">
+                                Zulu
+                            </td>
+                            <td class="bad">4.76%</td>
+                            <td>126</td>
+                        </tr>
+                        <tr>
+                            <td>8</td>
+                            <td class="civ-cell">
+                                <img src="images/Maya Te' K'inich II.webp" onerror="this.style.display='none'">
+                                tekinich
+                            </td>
+                            <td class="bad">5.62%</td>
+                            <td>89</td>
+                        </tr>
+                        <tr>
+                            <td>9</td>
+                            <td class="civ-cell">
+                                <img src="images/Ottomans Suleiman (Kanuni).webp" onerror="this.style.display='none'">
+                                Suleiman-Kanuni
+                            </td>
+                            <td class="bad">5.75%</td>
+                            <td>174</td>
+                        </tr>
+                        <tr>
+                            <td>10</td>
+                            <td class="civ-cell">
+                                <img src="images/Byzantium Basil II.webp" onerror="this.style.display='none'">
+                                Byzantium
+                            </td>
+                            <td class="bad">6.0%</td>
+                            <td>50</td>
+                        </tr>
+                        <tr>
+                            <td>11</td>
+                            <td class="civ-cell">
+                                <img src="images/Vietnam Bà Triệu.webp" onerror="this.style.display='none'">
+                                Vietnam
+                            </td>
+                            <td class="bad">6.4%</td>
+                            <td>125</td>
+                        </tr>
+                        <tr>
+                            <td>12</td>
+                            <td class="civ-cell">
+                                <img src="images/Arabia Saladin (Sultan).webp" onerror="this.style.display='none'">
+                                Saladin-Sultan
+                            </td>
+                            <td class="bad">6.41%</td>
+                            <td>78</td>
+                        </tr>
+                        <tr>
+                            <td>13</td>
+                            <td class="civ-cell">
+                                <img src="images/India Gandhi.webp" onerror="this.style.display='none'">
+                                Gandhi
+                            </td>
+                            <td class="bad">6.67%</td>
+                            <td>90</td>
+                        </tr>
+                        <tr>
+                            <td>14</td>
+                            <td class="civ-cell">
+                                <img src="images/Germany Frederick Barbarossa.webp" onerror="this.style.display='none'">
+                                Germany
+                            </td>
+                            <td class="bad">6.8%</td>
+                            <td>250</td>
+                        </tr>
+                        <tr>
+                            <td>15</td>
+                            <td class="civ-cell">
+                                <img src="images/England Elizabeth I.webp" onerror="this.style.display='none'">
+                                ElizabethI
+                            </td>
+                            <td class="bad">7.08%</td>
+                            <td>113</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-section">
+                <h3>Best Average Position</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Civilization</th>
+                            <th>Avg Pos</th>
+                            <th>Plays</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        
+                        <tr>
+                            <td>1</td>
+                            <td class="civ-cell">
+                                <img src="images/India Chandragupta.webp" onerror="this.style.display='none'">
+                                Chandragupta
+                            </td>
+                            <td class="good">4.32</td>
+                            <td>186</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td class="civ-cell">
+                                <img src="images/Norway Harald Hardrada (Varangian).webp" onerror="this.style.display='none'">
+                                Harald-Varangian
+                            </td>
+                            <td class="good">4.33</td>
+                            <td>200</td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td class="civ-cell">
+                                <img src="images/Khmer Jayavarman VII.webp" onerror="this.style.display='none'">
+                                Khmer
+                            </td>
+                            <td class="good">4.42</td>
+                            <td>331</td>
+                        </tr>
+                        <tr>
+                            <td>4</td>
+                            <td class="civ-cell">
+                                <img src="images/Indonesia Gitarja.webp" onerror="this.style.display='none'">
+                                Indonesia
+                            </td>
+                            <td class="good">4.56</td>
+                            <td>276</td>
+                        </tr>
+                        <tr>
+                            <td>5</td>
+                            <td class="civ-cell">
+                                <img src="images/Russia Peter.webp" onerror="this.style.display='none'">
+                                Russia
+                            </td>
+                            <td class="good">4.66</td>
+                            <td>270</td>
+                        </tr>
+                        <tr>
+                            <td>6</td>
+                            <td class="civ-cell">
+                                <img src="images/England Eleanor of Aquitaine (England).webp" onerror="this.style.display='none'">
+                                Eleanor-En
+                            </td>
+                            <td class="good">4.67</td>
+                            <td>252</td>
+                        </tr>
+                        <tr>
+                            <td>7</td>
+                            <td class="civ-cell">
+                                <img src="images/Byzantium Basil II.webp" onerror="this.style.display='none'">
+                                Byzantium
+                            </td>
+                            <td class="good">4.68</td>
+                            <td>50</td>
+                        </tr>
+                        <tr>
+                            <td>8</td>
+                            <td class="civ-cell">
+                                <img src="images/Kongo Mvemba a Nzinga.webp" onerror="this.style.display='none'">
+                                Mvemba-a-Nzinga
+                            </td>
+                            <td class="good">4.71</td>
+                            <td>65</td>
+                        </tr>
+                        <tr>
+                            <td>9</td>
+                            <td class="civ-cell">
+                                <img src="images/Poland Jadwiga.webp" onerror="this.style.display='none'">
+                                Poland
+                            </td>
+                            <td class="good">4.74</td>
+                            <td>301</td>
+                        </tr>
+                        <tr>
+                            <td>10</td>
+                            <td class="civ-cell">
+                                <img src="images/Mali Sundiata Keita.webp" onerror="this.style.display='none'">
+                                Sundiata-Keita
+                            </td>
+                            <td class="good">4.83</td>
+                            <td>105</td>
+                        </tr>
+                        <tr>
+                            <td>11</td>
+                            <td class="civ-cell">
+                                <img src="images/Rome Julius Caesar.webp" onerror="this.style.display='none'">
+                                Julius-Caesar
+                            </td>
+                            <td class="good">4.87</td>
+                            <td>83</td>
+                        </tr>
+                        <tr>
+                            <td>12</td>
+                            <td class="civ-cell">
+                                <img src="images/Korea Seondeok.webp" onerror="this.style.display='none'">
+                                Korea
+                            </td>
+                            <td class="good">4.89</td>
+                            <td>135</td>
+                        </tr>
+                        <tr>
+                            <td>13</td>
+                            <td class="civ-cell">
+                                <img src="images/Gran Colombia Simón Bolívar.webp" onerror="this.style.display='none'">
+                                Gran-Colombia
+                            </td>
+                            <td class="good">4.89</td>
+                            <td>102</td>
+                        </tr>
+                        <tr>
+                            <td>14</td>
+                            <td class="civ-cell">
+                                <img src="images/Babylon Hammurabi.webp" onerror="this.style.display='none'">
+                                Babylon
+                            </td>
+                            <td class="good">4.9</td>
+                            <td>344</td>
+                        </tr>
+                        <tr>
+                            <td>15</td>
+                            <td class="civ-cell">
+                                <img src="images/Rome Trajan.webp" onerror="this.style.display='none'">
+                                Rome
+                            </td>
+                            <td class="good">4.92</td>
+                            <td>224</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="table-section">
+                <h3>Most Played</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Civilization</th>
+                            <th>Plays</th>
+                            <th>Win Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        
+                        <tr>
+                            <td>1</td>
+                            <td class="civ-cell">
+                                <img src="images/Babylon Hammurabi.webp" onerror="this.style.display='none'">
+                                Babylon
+                            </td>
+                            <td class="neutral">344</td>
+                            <td>18.02%</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td class="civ-cell">
+                                <img src="images/Gaul Vercingetorix.webp" onerror="this.style.display='none'">
+                                vercingetorix
+                            </td>
+                            <td class="neutral">338</td>
+                            <td>9.76%</td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td class="civ-cell">
+                                <img src="images/Khmer Jayavarman VII.webp" onerror="this.style.display='none'">
+                                Khmer
+                            </td>
+                            <td class="neutral">331</td>
+                            <td>15.71%</td>
+                        </tr>
+                        <tr>
+                            <td>4</td>
+                            <td class="civ-cell">
+                                <img src="images/Cree Poundmaker.webp" onerror="this.style.display='none'">
+                                Cree
+                            </td>
+                            <td class="neutral">321</td>
+                            <td>9.35%</td>
+                        </tr>
+                        <tr>
+                            <td>5</td>
+                            <td class="civ-cell">
+                                <img src="images/Poland Jadwiga.webp" onerror="this.style.display='none'">
+                                Poland
+                            </td>
+                            <td class="neutral">301</td>
+                            <td>13.95%</td>
+                        </tr>
+                        <tr>
+                            <td>6</td>
+                            <td class="civ-cell">
+                                <img src="images/Germany Ludwig II.webp" onerror="this.style.display='none'">
+                                Ludwig
+                            </td>
+                            <td class="neutral">292</td>
+                            <td>13.36%</td>
+                        </tr>
+                        <tr>
+                            <td>7</td>
+                            <td class="civ-cell">
+                                <img src="images/Hungary Matthias Corvinus.webp" onerror="this.style.display='none'">
+                                Hungary
+                            </td>
+                            <td class="neutral">290</td>
+                            <td>7.93%</td>
+                        </tr>
+                        <tr>
+                            <td>8</td>
+                            <td class="civ-cell">
+                                <img src="images/England Victoria (Age of Steam).webp" onerror="this.style.display='none'">
+                                Victoria age of steam
+                            </td>
+                            <td class="neutral">289</td>
+                            <td>8.3%</td>
+                        </tr>
+                        <tr>
+                            <td>9</td>
+                            <td class="civ-cell">
+                                <img src="images/Australia John Curtin.webp" onerror="this.style.display='none'">
+                                Australia
+                            </td>
+                            <td class="neutral">279</td>
+                            <td>13.26%</td>
+                        </tr>
+                        <tr>
+                            <td>10</td>
+                            <td class="civ-cell">
+                                <img src="images/Japan Hojo Tokimune.webp" onerror="this.style.display='none'">
+                                Hojo-Tokimune
+                            </td>
+                            <td class="neutral">279</td>
+                            <td>11.11%</td>
+                        </tr>
+                        <tr>
+                            <td>11</td>
+                            <td class="civ-cell">
+                                <img src="images/Indonesia Gitarja.webp" onerror="this.style.display='none'">
+                                Indonesia
+                            </td>
+                            <td class="neutral">276</td>
+                            <td>17.39%</td>
+                        </tr>
+                        <tr>
+                            <td>12</td>
+                            <td class="civ-cell">
+                                <img src="images/Russia Peter.webp" onerror="this.style.display='none'">
+                                Russia
+                            </td>
+                            <td class="neutral">270</td>
+                            <td>13.33%</td>
+                        </tr>
+                        <tr>
+                            <td>13</td>
+                            <td class="civ-cell">
+                                <img src="images/Brazil Pedro II.webp" onerror="this.style.display='none'">
+                                Brazil
+                            </td>
+                            <td class="neutral">268</td>
+                            <td>9.7%</td>
+                        </tr>
+                        <tr>
+                            <td>14</td>
+                            <td class="civ-cell">
+                                <img src="images/Ethiopia Menelik II.webp" onerror="this.style.display='none'">
+                                Ethiopia
+                            </td>
+                            <td class="neutral">253</td>
+                            <td>9.49%</td>
+                        </tr>
+                        <tr>
+                            <td>15</td>
+                            <td class="civ-cell">
+                                <img src="images/England Eleanor of Aquitaine (England).webp" onerror="this.style.display='none'">
+                                Eleanor-En
+                            </td>
+                            <td class="neutral">252</td>
+                            <td>15.87%</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        const civData = [{"civ": "Ethiopia", "plays": 253, "wins": 24, "win_rate": 9.49, "avg_position": 5.26, "pos_z_score": -0.17, "avg_score": -0.03, "image": "Ethiopia Menelik II.webp"}, {"civ": "Saladin-Sultan", "plays": 78, "wins": 5, "win_rate": 6.41, "avg_position": 5.36, "pos_z_score": 0.04, "avg_score": 1.31, "image": "Arabia Saladin (Sultan).webp"}, {"civ": "al_hasan", "plays": 238, "wins": 25, "win_rate": 10.5, "avg_position": 5.64, "pos_z_score": 0.66, "avg_score": -0.59, "image": "Swahili Al-Hasan ibn Sulaiman.webp"}, {"civ": "Suleiman-Muhtesem", "plays": 208, "wins": 17, "win_rate": 8.17, "avg_position": 5.5, "pos_z_score": 0.34, "avg_score": -1.3, "image": "Ottomans Suleiman (Muhte\u015fem).webp"}, {"civ": "Rome", "plays": 224, "wins": 31, "win_rate": 13.84, "avg_position": 4.92, "pos_z_score": -0.92, "avg_score": -0.14, "image": "Rome Trajan.webp"}, {"civ": "Australia", "plays": 279, "wins": 37, "win_rate": 13.26, "avg_position": 5.41, "pos_z_score": 0.15, "avg_score": 2.6, "image": "Australia John Curtin.webp"}, {"civ": "Cree", "plays": 321, "wins": 30, "win_rate": 9.35, "avg_position": 5.02, "pos_z_score": -0.69, "avg_score": 1.29, "image": "Cree Poundmaker.webp"}, {"civ": "Brazil", "plays": 268, "wins": 26, "win_rate": 9.7, "avg_position": 5.76, "pos_z_score": 0.92, "avg_score": -1.22, "image": "Brazil Pedro II.webp"}, {"civ": "Aztec", "plays": 233, "wins": 24, "win_rate": 10.3, "avg_position": 5.6, "pos_z_score": 0.56, "avg_score": -4.36, "image": "Aztec Montezuma.webp"}, {"civ": "trisong", "plays": 227, "wins": 18, "win_rate": 7.93, "avg_position": 5.44, "pos_z_score": 0.22, "avg_score": 0.41, "image": "Tibet Trisong Detsen.webp"}, {"civ": "Mbande", "plays": 184, "wins": 24, "win_rate": 13.04, "avg_position": 5.26, "pos_z_score": -0.17, "avg_score": -0.64, "image": "Kongo Nzinga Mbande.webp"}, {"civ": "Maya", "plays": 73, "wins": 9, "win_rate": 12.33, "avg_position": 5.53, "pos_z_score": 0.42, "avg_score": 0.12, "image": "Maya Lady Six Sky.webp"}, {"civ": "Germany", "plays": 250, "wins": 17, "win_rate": 6.8, "avg_position": 5.94, "pos_z_score": 1.31, "avg_score": -3.94, "image": "Germany Frederick Barbarossa.webp"}, {"civ": "kiviuq", "plays": 242, "wins": 19, "win_rate": 7.85, "avg_position": 6.07, "pos_z_score": 1.59, "avg_score": -0.28, "image": "Thule Kiviuq.webp"}, {"civ": "Eleanor-Fr", "plays": 156, "wins": 26, "win_rate": 16.67, "avg_position": 5.25, "pos_z_score": -0.2, "avg_score": -1.86, "image": "France Eleanor of Aquitaine (France).webp"}, {"civ": "Teddy-BM", "plays": 124, "wins": 11, "win_rate": 8.87, "avg_position": 6.06, "pos_z_score": 1.58, "avg_score": -5.49, "image": "America Teddy Roosevelt (Bull Moose).webp"}, {"civ": "Hojo-Tokimune", "plays": 279, "wins": 31, "win_rate": 11.11, "avg_position": 5.23, "pos_z_score": -0.23, "avg_score": -0.46, "image": "Japan Hojo Tokimune.webp"}, {"civ": "spear_thrower", "plays": 167, "wins": 15, "win_rate": 8.98, "avg_position": 5.63, "pos_z_score": 0.63, "avg_score": -1.01, "image": "Teotihuac\u00e1n Spearthrower Owl.webp"}, {"civ": "Abraham-Lincoln", "plays": 124, "wins": 10, "win_rate": 8.06, "avg_position": 5.31, "pos_z_score": -0.07, "avg_score": 1.17, "image": "America Abraham Lincoln.webp"}, {"civ": "Russia", "plays": 270, "wins": 36, "win_rate": 13.33, "avg_position": 4.66, "pos_z_score": -1.49, "avg_score": 3.21, "image": "Russia Peter.webp"}, {"civ": "Zulu", "plays": 126, "wins": 6, "win_rate": 4.76, "avg_position": 5.47, "pos_z_score": 0.28, "avg_score": -0.21, "image": "Zulu Shaka.webp"}, {"civ": "Ludwig", "plays": 292, "wins": 39, "win_rate": 13.36, "avg_position": 5.1, "pos_z_score": -0.53, "avg_score": -0.44, "image": "Germany Ludwig II.webp"}, {"civ": "Scotland", "plays": 202, "wins": 35, "win_rate": 17.33, "avg_position": 5.23, "pos_z_score": -0.23, "avg_score": -0.46, "image": "Scotland Robert the Bruce.webp"}, {"civ": "Tokugawa", "plays": 111, "wins": 18, "win_rate": 16.22, "avg_position": 5.05, "pos_z_score": -0.64, "avg_score": 0.81, "image": "Japan Tokugawa.webp"}, {"civ": "Saladin-Vizier", "plays": 199, "wins": 29, "win_rate": 14.57, "avg_position": 4.95, "pos_z_score": -0.85, "avg_score": -0.58, "image": "Arabia Saladin (Vizier).webp"}, {"civ": "Gaul", "plays": 117, "wins": 9, "win_rate": 7.69, "avg_position": 5.48, "pos_z_score": 0.3, "avg_score": -3.14, "image": "Gaul Ambiorix.webp"}, {"civ": "Hungary", "plays": 290, "wins": 23, "win_rate": 7.93, "avg_position": 5.39, "pos_z_score": 0.1, "avg_score": -2.69, "image": "Hungary Matthias Corvinus.webp"}, {"civ": "Pericles", "plays": 192, "wins": 18, "win_rate": 9.38, "avg_position": 5.89, "pos_z_score": 1.19, "avg_score": -5.42, "image": "Greece Pericles.webp"}, {"civ": "Khmer", "plays": 331, "wins": 52, "win_rate": 15.71, "avg_position": 4.42, "pos_z_score": -2.0, "avg_score": 3.54, "image": "Khmer Jayavarman VII.webp"}, {"civ": "Portugal", "plays": 172, "wins": 21, "win_rate": 12.21, "avg_position": 5.6, "pos_z_score": 0.58, "avg_score": 0.7, "image": "Portugal Jo\u00e3o III.webp"}, {"civ": "Mvemba-a-Nzinga", "plays": 65, "wins": 11, "win_rate": 16.92, "avg_position": 4.71, "pos_z_score": -1.38, "avg_score": -0.29, "image": "Kongo Mvemba a Nzinga.webp"}, {"civ": "Persia", "plays": 179, "wins": 20, "win_rate": 11.17, "avg_position": 5.24, "pos_z_score": -0.22, "avg_score": -3.73, "image": "Persia Cyrus.webp"}, {"civ": "Catherine-Magnificence", "plays": 222, "wins": 28, "win_rate": 12.61, "avg_position": 5.62, "pos_z_score": 0.61, "avg_score": -0.98, "image": "France Catherine de Medici (Magnificence).webp"}, {"civ": "Suleiman-Kanuni", "plays": 174, "wins": 10, "win_rate": 5.75, "avg_position": 5.81, "pos_z_score": 1.02, "avg_score": -3.61, "image": "Ottomans Suleiman (Kanuni).webp"}, {"civ": "Georgia", "plays": 137, "wins": 11, "win_rate": 8.03, "avg_position": 5.26, "pos_z_score": -0.17, "avg_score": 0.66, "image": "Georgia Tamar.webp"}, {"civ": "Egypt", "plays": 142, "wins": 12, "win_rate": 8.45, "avg_position": 5.68, "pos_z_score": 0.75, "avg_score": -3.51, "image": "Egypt Cleopatra (Egyptian).webp"}, {"civ": "Indonesia", "plays": 276, "wins": 48, "win_rate": 17.39, "avg_position": 4.56, "pos_z_score": -1.7, "avg_score": 4.63, "image": "Indonesia Gitarja.webp"}, {"civ": "Victoria age of steam", "plays": 289, "wins": 24, "win_rate": 8.3, "avg_position": 5.28, "pos_z_score": -0.13, "avg_score": 1.27, "image": "England Victoria (Age of Steam).webp"}, {"civ": "ahiram", "plays": 213, "wins": 18, "win_rate": 8.45, "avg_position": 5.19, "pos_z_score": -0.32, "avg_score": 2.57, "image": "Phoenicia Ahiram.webp"}, {"civ": "Kublai-Mongolia", "plays": 186, "wins": 22, "win_rate": 11.83, "avg_position": 5.23, "pos_z_score": -0.24, "avg_score": -1.74, "image": "Mongolia Kublai Khan (Mongolia).webp"}, {"civ": "Mali", "plays": 119, "wins": 17, "win_rate": 14.29, "avg_position": 5.0, "pos_z_score": -0.74, "avg_score": 1.08, "image": "Mali Mansa Musa.webp"}, {"civ": "Sweden", "plays": 137, "wins": 22, "win_rate": 16.06, "avg_position": 5.64, "pos_z_score": 0.64, "avg_score": -2.61, "image": "Sweden Kristina.webp"}, {"civ": "Babylon", "plays": 344, "wins": 62, "win_rate": 18.02, "avg_position": 4.9, "pos_z_score": -0.96, "avg_score": 1.16, "image": "Babylon Hammurabi.webp"}, {"civ": "Qin-Unifier", "plays": 72, "wins": 6, "win_rate": 8.33, "avg_position": 5.0, "pos_z_score": -0.74, "avg_score": -2.17, "image": "China Qin (Unifier).webp"}, {"civ": "vercingetorix", "plays": 338, "wins": 33, "win_rate": 9.76, "avg_position": 5.56, "pos_z_score": 0.47, "avg_score": -1.0, "image": "Gaul Vercingetorix.webp"}, {"civ": "Qin-Mandate-of-Heaven", "plays": 87, "wins": 14, "win_rate": 16.09, "avg_position": 5.14, "pos_z_score": -0.44, "avg_score": -1.75, "image": "China Qin (Mandate of Heaven).webp"}, {"civ": "Inca", "plays": 84, "wins": 4, "win_rate": 4.76, "avg_position": 6.27, "pos_z_score": 2.03, "avg_score": -7.99, "image": "Inca Pachacuti.webp"}, {"civ": "Norway", "plays": 170, "wins": 14, "win_rate": 8.24, "avg_position": 5.05, "pos_z_score": -0.62, "avg_score": 2.01, "image": "Norway Harald Hardrada (Konge).webp"}, {"civ": "Kublai-China", "plays": 97, "wins": 10, "win_rate": 10.31, "avg_position": 5.73, "pos_z_score": 0.85, "avg_score": -4.05, "image": "China Kublai Khan (China).webp"}, {"civ": "Canada", "plays": 241, "wins": 20, "win_rate": 8.3, "avg_position": 6.17, "pos_z_score": 1.8, "avg_score": -4.87, "image": "Canada Wilfrid Laurier.webp"}, {"civ": "Phoenicia", "plays": 105, "wins": 10, "win_rate": 9.52, "avg_position": 5.52, "pos_z_score": 0.4, "avg_score": -4.05, "image": "Phoenicia Dido.webp"}, {"civ": "Yongle", "plays": 159, "wins": 27, "win_rate": 16.98, "avg_position": 5.22, "pos_z_score": -0.26, "avg_score": -0.92, "image": "China Yongle.webp"}, {"civ": "Victoria", "plays": 119, "wins": 5, "win_rate": 4.2, "avg_position": 5.7, "pos_z_score": 0.78, "avg_score": -1.97, "image": "England Victoria (Age of Empire).webp"}, {"civ": "Sejong", "plays": 91, "wins": 17, "win_rate": 18.68, "avg_position": 5.08, "pos_z_score": -0.57, "avg_score": 0.4, "image": "Korea Sejong.webp"}, {"civ": "tekinich", "plays": 89, "wins": 5, "win_rate": 5.62, "avg_position": 6.09, "pos_z_score": 1.63, "avg_score": -4.57, "image": "Maya Te' K'inich II.webp"}, {"civ": "Nader-Shah", "plays": 96, "wins": 12, "win_rate": 12.5, "avg_position": 5.02, "pos_z_score": -0.69, "avg_score": 0.27, "image": "Persia Nader Shah.webp"}, {"civ": "Maori", "plays": 196, "wins": 17, "win_rate": 8.67, "avg_position": 5.26, "pos_z_score": -0.17, "avg_score": 0.87, "image": "Maori Kupe.webp"}, {"civ": "Harald-Varangian", "plays": 200, "wins": 37, "win_rate": 18.5, "avg_position": 4.33, "pos_z_score": -2.2, "avg_score": 5.89, "image": "Norway Harald Hardrada (Varangian).webp"}, {"civ": "ElizabethI", "plays": 113, "wins": 8, "win_rate": 7.08, "avg_position": 5.54, "pos_z_score": 0.43, "avg_score": -1.98, "image": "England Elizabeth I.webp"}, {"civ": "Netherlands", "plays": 227, "wins": 24, "win_rate": 10.57, "avg_position": 5.56, "pos_z_score": 0.49, "avg_score": -0.99, "image": "Netherlands Wilhelmina.webp"}, {"civ": "Spain", "plays": 202, "wins": 26, "win_rate": 12.87, "avg_position": 5.14, "pos_z_score": -0.43, "avg_score": 0.05, "image": "Spain Philip II.webp"}, {"civ": "Poland", "plays": 301, "wins": 42, "win_rate": 13.95, "avg_position": 4.74, "pos_z_score": -1.31, "avg_score": 2.08, "image": "Poland Jadwiga.webp"}, {"civ": "Chandragupta", "plays": 186, "wins": 24, "win_rate": 12.9, "avg_position": 4.32, "pos_z_score": -2.21, "avg_score": 2.71, "image": "India Chandragupta.webp"}, {"civ": "Theodora", "plays": 66, "wins": 2, "win_rate": 3.03, "avg_position": 5.65, "pos_z_score": 0.68, "avg_score": -4.7, "image": "Byzantium Theodora.webp"}, {"civ": "Korea", "plays": 135, "wins": 31, "win_rate": 22.96, "avg_position": 4.89, "pos_z_score": -0.98, "avg_score": 1.64, "image": "Korea Seondeok.webp"}, {"civ": "Vietnam", "plays": 125, "wins": 8, "win_rate": 6.4, "avg_position": 5.18, "pos_z_score": -0.34, "avg_score": -2.62, "image": "Vietnam B\u00e0 Tri\u1ec7u.webp"}, {"civ": "Sundiata-Keita", "plays": 105, "wins": 17, "win_rate": 16.19, "avg_position": 4.83, "pos_z_score": -1.11, "avg_score": 1.85, "image": "Mali Sundiata Keita.webp"}, {"civ": "Catherine-BQ", "plays": 54, "wins": 5, "win_rate": 9.26, "avg_position": 6.26, "pos_z_score": 2.0, "avg_score": -9.8, "image": "France Catherine de Medici (Black Queen).webp"}, {"civ": "Ramses", "plays": 119, "wins": 13, "win_rate": 10.92, "avg_position": 5.22, "pos_z_score": -0.26, "avg_score": -2.02, "image": "Egypt Ramses II.webp"}, {"civ": "Eleanor-En", "plays": 252, "wins": 40, "win_rate": 15.87, "avg_position": 4.67, "pos_z_score": -1.46, "avg_score": 2.39, "image": "England Eleanor of Aquitaine (England).webp"}, {"civ": "Sumeria", "plays": 30, "wins": 3, "win_rate": 10.0, "avg_position": 5.77, "pos_z_score": 0.93, "avg_score": -2.1, "image": "Sumeria Gilgamesh.webp"}, {"civ": "Gandhi", "plays": 90, "wins": 6, "win_rate": 6.67, "avg_position": 5.09, "pos_z_score": -0.55, "avg_score": 3.37, "image": "India Gandhi.webp"}, {"civ": "Julius-Caesar", "plays": 83, "wins": 12, "win_rate": 14.46, "avg_position": 4.87, "pos_z_score": -1.03, "avg_score": 2.16, "image": "Rome Julius Caesar.webp"}, {"civ": "Scythia", "plays": 64, "wins": 5, "win_rate": 7.81, "avg_position": 6.33, "pos_z_score": 2.15, "avg_score": -5.8, "image": "Scythia Tomyris.webp"}, {"civ": "Gran-Colombia", "plays": 102, "wins": 12, "win_rate": 11.76, "avg_position": 4.89, "pos_z_score": -0.97, "avg_score": -0.92, "image": "Gran Colombia Sim\u00f3n Bol\u00edvar.webp"}, {"civ": "Macedon", "plays": 40, "wins": 3, "win_rate": 7.5, "avg_position": 6.47, "pos_z_score": 2.47, "avg_score": -6.1, "image": "Macedon Alexander.webp"}, {"civ": "Wu-Zetian", "plays": 45, "wins": 2, "win_rate": 4.44, "avg_position": 5.4, "pos_z_score": 0.13, "avg_score": -6.0, "image": "China Wu Zetian.webp"}, {"civ": "olympias", "plays": 62, "wins": 5, "win_rate": 8.06, "avg_position": 5.0, "pos_z_score": -0.74, "avg_score": -0.32, "image": "Macedon Olympias.webp"}, {"civ": "Ptolemaic-Cleopatra", "plays": 58, "wins": 11, "win_rate": 18.97, "avg_position": 5.16, "pos_z_score": -0.4, "avg_score": -0.5, "image": "Egypt Cleopatra (Ptolemaic).webp"}, {"civ": "Mapuche", "plays": 57, "wins": 2, "win_rate": 3.51, "avg_position": 5.61, "pos_z_score": 0.6, "avg_score": -4.11, "image": "Mapuche Lautaro.webp"}, {"civ": "Genghis-Khan", "plays": 60, "wins": 2, "win_rate": 3.33, "avg_position": 5.1, "pos_z_score": -0.52, "avg_score": -0.58, "image": "Mongolia Genghis Khan.webp"}, {"civ": "Nubia", "plays": 101, "wins": 8, "win_rate": 7.92, "avg_position": 6.22, "pos_z_score": 1.91, "avg_score": -5.77, "image": "Nubia Amanitore.webp"}, {"civ": "Byzantium", "plays": 50, "wins": 3, "win_rate": 6.0, "avg_position": 4.68, "pos_z_score": -1.44, "avg_score": -0.04, "image": "Byzantium Basil II.webp"}, {"civ": "Gorgo", "plays": 206, "wins": 19, "win_rate": 9.22, "avg_position": 5.17, "pos_z_score": -0.38, "avg_score": -1.67, "image": "Greece Gorgo.webp"}, {"civ": "Teddy-RR", "plays": 53, "wins": 4, "win_rate": 7.55, "avg_position": 5.47, "pos_z_score": 0.29, "avg_score": -4.23, "image": "America Teddy Roosevelt (Rough Rider).webp"}];
+        const chart = document.getElementById('scatter-chart');
+        const tooltip = document.getElementById('tooltip');
+        const gridLines = document.getElementById('grid-lines');
+        const search = document.getElementById('civ-search');
+
+        // Chart dimensions (with padding)
+        const padding = { top: 30, right: 30, bottom: 50, left: 60 };
+
+        // Calculate bounds
+        const winRates = civData.map(c => c.win_rate);
+        const avgPositions = civData.map(c => c.avg_position);
+
+        const minWinRate = 0;
+        const maxWinRate = Math.ceil(Math.max(...winRates) / 5) * 5;
+        const minPos = Math.floor(Math.min(...avgPositions));
+        const maxPos = Math.ceil(Math.max(...avgPositions));
+
+        // Create grid lines and axis labels
+        function createGrid() {
+            const chartRect = chart.getBoundingClientRect();
+            const width = chartRect.width - padding.left - padding.right;
+            const height = chartRect.height - padding.top - padding.bottom;
+
+            // Horizontal grid lines (for win rate)
+            for (let wr = 0; wr <= maxWinRate; wr += 5) {
+                const y = padding.top + height - (wr / maxWinRate) * height;
+
+                const line = document.createElement('div');
+                line.className = 'grid-line horizontal';
+                line.style.top = y + 'px';
+                line.style.left = padding.left + 'px';
+                line.style.width = width + 'px';
+                gridLines.appendChild(line);
+
+                const tick = document.createElement('div');
+                tick.className = 'axis-tick';
+                tick.style.top = (y - 8) + 'px';
+                tick.style.left = '5px';
+                tick.textContent = wr + '%';
+                gridLines.appendChild(tick);
+            }
+
+            // Vertical grid lines (for avg position)
+            for (let pos = minPos; pos <= maxPos; pos += 1) {
+                const x = padding.left + ((pos - minPos) / (maxPos - minPos)) * width;
+
+                const line = document.createElement('div');
+                line.className = 'grid-line vertical';
+                line.style.left = x + 'px';
+                line.style.top = padding.top + 'px';
+                line.style.height = height + 'px';
+                gridLines.appendChild(line);
+
+                const tick = document.createElement('div');
+                tick.className = 'axis-tick';
+                tick.style.bottom = '10px';
+                tick.style.left = (x - 10) + 'px';
+                tick.textContent = pos;
+                gridLines.appendChild(tick);
+            }
+
+            // Axis labels
+            const xLabel = document.createElement('div');
+            xLabel.className = 'axis-tick';
+            xLabel.style.bottom = '-5px';
+            xLabel.style.left = (padding.left + width/2 - 50) + 'px';
+            xLabel.textContent = 'Average Position (lower = better)';
+            xLabel.style.fontSize = '0.85rem';
+            gridLines.appendChild(xLabel);
+
+            const yLabel = document.createElement('div');
+            yLabel.className = 'axis-tick';
+            yLabel.style.top = (padding.top + height/2) + 'px';
+            yLabel.style.left = '-70px';
+            yLabel.style.transform = 'rotate(-90deg)';
+            yLabel.textContent = 'Win Rate % (higher = better)';
+            yLabel.style.fontSize = '0.85rem';
+            yLabel.style.whiteSpace = 'nowrap';
+            gridLines.appendChild(yLabel);
+        }
+
+        // Create data points
+        function createPoints() {
+            const chartRect = chart.getBoundingClientRect();
+            const width = chartRect.width - padding.left - padding.right;
+            const height = chartRect.height - padding.top - padding.bottom;
+
+            civData.forEach(civ => {
+                const x = padding.left + ((civ.avg_position - minPos) / (maxPos - minPos)) * width;
+                const y = padding.top + height - (civ.win_rate / maxWinRate) * height;
+
+                const point = document.createElement('div');
+                point.className = 'chart-point';
+                point.style.left = (x - 6) + 'px';
+                point.style.top = (y - 6) + 'px';
+                point.dataset.civ = civ.civ.toLowerCase();
+
+                if (civ.image) {
+                    const img = document.createElement('img');
+                    img.src = 'images/' + civ.image;
+                    img.onerror = () => img.style.display = 'none';
+                    point.appendChild(img);
+                }
+
+                point.addEventListener('mouseenter', (e) => showTooltip(e, civ));
+                point.addEventListener('mouseleave', hideTooltip);
+
+                chart.appendChild(point);
+            });
+        }
+
+        function showTooltip(e, civ) {
+            const imgHtml = civ.image
+                ? `<img src="images/${civ.image}" onerror="this.style.display='none'">`
+                : '';
+
+            tooltip.innerHTML = `
+                ${imgHtml}
+                <div class="civ-name">${civ.civ}</div>
+                <div class="stat">Win Rate: <strong>${civ.win_rate}%</strong></div>
+                <div class="stat">Avg Position: <strong>${civ.avg_position}</strong></div>
+                <div class="stat">Times Played: <strong>${civ.plays}</strong></div>
+                <div class="stat">Total Wins: <strong>${civ.wins}</strong></div>
+                <div class="stat">Avg Score Change: <strong>${civ.avg_score > 0 ? '+' : ''}${civ.avg_score}</strong></div>
+            `;
+
+            tooltip.style.display = 'block';
+
+            const rect = tooltip.getBoundingClientRect();
+            let left = e.clientX + 15;
+            let top = e.clientY + 15;
+
+            if (left + rect.width > window.innerWidth) {
+                left = e.clientX - rect.width - 15;
+            }
+            if (top + rect.height > window.innerHeight) {
+                top = e.clientY - rect.height - 15;
+            }
+
+            tooltip.style.left = left + 'px';
+            tooltip.style.top = top + 'px';
+        }
+
+        function hideTooltip() {
+            tooltip.style.display = 'none';
+        }
+
+        // Search functionality
+        search.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const points = document.querySelectorAll('.chart-point');
+
+            points.forEach(point => {
+                const civName = point.dataset.civ;
+                if (query && civName.includes(query)) {
+                    point.style.background = '#f39c12';
+                    point.style.transform = 'scale(1.5)';
+                    point.style.zIndex = '100';
+                } else {
+                    point.style.background = '#333';
+                    point.style.transform = 'scale(1)';
+                    point.style.zIndex = '1';
+                }
+            });
+        });
+
+        // Initialize
+        createGrid();
+        createPoints();
+
+        // Handle resize
+        window.addEventListener('resize', () => {
+            // Remove old points and grid
+            document.querySelectorAll('.chart-point').forEach(p => p.remove());
+            gridLines.innerHTML = '';
+            createGrid();
+            createPoints();
+        });
+    </script>
+</body>
+</html>
